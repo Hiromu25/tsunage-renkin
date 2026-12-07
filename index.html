@@ -1,0 +1,1510 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>つなげ錬金 P0プロトタイプ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;800&family=Shippori+Mincho+B1:wght@700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #070b1d;
+        --panel: #151d42;
+        --panel-2: #1d2650;
+        --ink: #f3ecd7;
+        --ink-dim: #a9a5c4;
+        --gold: #c9a227;
+        --gold-bright: #f0c95c;
+        --gold-pale: #ffe9a8;
+        --danger: #e5486c;
+        --ok: #35c37d;
+        --shadow: 0 6px 18px rgba(0, 0, 0, .5);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; height: 100%; }
+      body {
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(130% 80% at 50% -10%, #232f66 0%, #101736 48%, #070b1d 100%),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cg fill='%23f0c95c'%3E%3Cpath d='M30 22l1.8 4.2L36 28l-4.2 1.8L30 34l-1.8-4.2L24 28l4.2-1.8z' opacity='.5'/%3E%3Cpath d='M128 96l1.4 3.4 3.4 1.4-3.4 1.4L128 106l-1.4-3.8-3.4-1.4 3.4-1.4z' opacity='.35'/%3E%3Ccircle cx='88' cy='52' r='1.4' opacity='.5'/%3E%3Ccircle cx='52' cy='132' r='1.2' opacity='.4'/%3E%3Ccircle cx='150' cy='28' r='1.2' opacity='.4'/%3E%3C/g%3E%3C/svg%3E");
+        color: var(--ink);
+        -webkit-tap-highlight-color: transparent;
+        overflow: hidden;
+      }
+      body::after {
+        content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60;
+        background: radial-gradient(90% 75% at 50% 45%, transparent 55%, rgba(0, 0, 0, .5) 100%);
+      }
+      button { font-family: inherit; cursor: pointer; }
+      main {
+        position: relative; z-index: 1;
+        max-width: 30rem;
+        height: 100dvh;
+        margin: 0 auto;
+        padding: .3rem .3rem .35rem;
+        display: flex;
+        flex-direction: column;
+        gap: .26rem;
+      }
+      .serif { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif; }
+
+      /* ---------- enemy (gold banner) ---------- */
+      .enemy-panel {
+        flex: 0 0 auto;
+        background: linear-gradient(170deg, #202a5c, #121836 70%);
+        border: 1.5px solid var(--gold);
+        outline: 1px solid rgba(240, 201, 92, .35);
+        outline-offset: 2.5px;
+        border-radius: .55rem;
+        box-shadow: var(--shadow), inset 0 0 18px rgba(240, 201, 92, .07);
+        padding: .3rem .5rem .32rem;
+        display: flex;
+        gap: .6rem;
+        align-items: center;
+        position: relative;
+      }
+      .enemy-art { flex: 0 0 auto; width: 3rem; height: 3rem; position: relative; }
+      .enemy-art img {
+        width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 16%;
+        border-radius: .4rem; border: 1.5px solid var(--gold-bright);
+        background: #0d1330;
+      }
+      .enemy-art.hit { animation: shake .3s ease; }
+      .enemy-art.lunge { animation: lunge .45s ease; }
+      @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+      @keyframes lunge { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(6px) scale(1.07); } }
+      .enemy-info { flex: 1 1 auto; min-width: 0; }
+      .enemy-name {
+        font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+        font-weight: 800; font-size: .98rem; letter-spacing: .04em; color: var(--gold-pale);
+        display: flex; align-items: baseline; gap: .45rem; flex-wrap: wrap; line-height: 1.25;
+        /* fixed height: whether the wave badge wraps or not (narrow screens,
+           boss waves) must not change the panel height — and thus the board */
+        height: 1.28rem; align-content: flex-start;
+      }
+      @media (max-width: 27rem) {
+        .enemy-name { height: 2.5rem; }
+      }
+      .enemy-name .sub { font-family: "Noto Sans JP", sans-serif; font-size: .62rem; font-weight: 700; color: var(--ink-dim); letter-spacing: 0; }
+      .hpbar { position: relative; height: .62rem; border-radius: 3px; background: #0a0e22; border: 1px solid rgba(201, 162, 39, .65); overflow: hidden; margin-top: .22rem; }
+      .hpbar > div { height: 100%; transition: width .35s ease; }
+      #enemyHpFill { position: relative; z-index: 1; }
+      #enemyGhostFill {
+        position: absolute; top: 0; left: 0; width: 0; height: 100%; z-index: 2;
+        background: repeating-linear-gradient(45deg, rgba(255,110,135,.92) 0 6px, rgba(255,185,198,.92) 6px 12px);
+        opacity: 0; transition: opacity .15s ease, left .12s ease, width .12s ease;
+        pointer-events: none;
+      }
+      #enemyGhostFill.show { opacity: 1; animation: ghostPulse .55s ease-in-out infinite alternate; }
+      #enemyGhostFill.lethal { background: repeating-linear-gradient(45deg, #ffd34d 0 6px, #ffe08a 6px 12px); }
+      @keyframes ghostPulse { from { filter: brightness(1); } to { filter: brightness(1.3); } }
+      .dmg-preview { color: #ff8fa5; font-weight: 800; }
+      .dmg-preview.lethal { color: var(--gold-bright); }
+      .hp-enemy > div { background: linear-gradient(90deg, #8e1f3c, var(--danger)); }
+      .hp-text { font-size: .7rem; font-weight: 700; margin-top: .14rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+      /* the enemy HP line gains a damage-preview span while chaining;
+         pin its height so that can never push the board around */
+      #enemyPanel .hp-text { height: 1.05rem; }
+      .intent {
+        display: inline-flex; align-items: center; gap: .3rem;
+        background: rgba(229, 72, 108, .14); color: #ffb3c2; border: 1px solid rgba(229, 72, 108, .5);
+        font-size: .66rem; font-weight: 800; border-radius: 999px; padding: .08rem .5rem; white-space: nowrap;
+      }
+      .intent b { font-size: .8rem; }
+      .wave-badge {
+        margin-left: auto; flex: 0 0 auto;
+        background: linear-gradient(145deg, #ffd34d, #c8890a); color: #3a2700;
+        font-family: "Noto Sans JP", sans-serif;
+        font-size: .68rem; font-weight: 800; border-radius: 999px; padding: .12rem .55rem;
+        letter-spacing: .03em;
+      }
+      .enemy-panel.boss {
+        /* border-width stays 1.5px: growing it would resize the board */
+        border-color: var(--gold-bright);
+        box-shadow: var(--shadow), 0 0 24px rgba(240, 201, 92, .5), inset 0 0 24px rgba(240, 201, 92, .18);
+      }
+      .enemy-panel.boss .enemy-art img { border-width: 2.5px; box-shadow: 0 0 12px rgba(240, 201, 92, .6); }
+      /* fixed height: the armor chip appears/disappears by wave, and that
+         must not change the panel height — and thus the board */
+      .sub-row { display: flex; align-items: center; gap: .55rem; margin-top: .3rem; height: 1.3rem; }
+      .php-mini { display: inline-flex; align-items: center; gap: .32rem; font-size: .66rem; font-weight: 800; color: #b9f4d2; }
+      .php-mini svg { width: .8rem; height: .8rem; color: var(--ok); flex: 0 0 auto; }
+      .php-bar { width: 4.4rem; height: .42rem; background: #0a0e22; border: 1px solid rgba(53, 195, 125, .55); border-radius: 3px; overflow: hidden; display: inline-block; }
+      .php-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #166b41, var(--ok)); transition: width .35s ease; }
+      .armor-chip {
+        display: inline-flex; align-items: center; gap: .28rem;
+        font-size: .66rem; font-weight: 800; color: #cfe2ff;
+        background: rgba(125, 179, 232, .13); border: 1px solid rgba(125, 179, 232, .55);
+        border-radius: 999px; padding: .08rem .5rem;
+      }
+      .armor-chip svg { width: .8rem; height: .8rem; color: #7db3e8; }
+      .armor-chip[hidden] { display: none; }
+      .dmg-float {
+        position: absolute; right: .8rem; top: .2rem;
+        font-weight: 800; font-size: 1.35rem; color: #ff8fa5;
+        text-shadow: 0 1px 0 #000, 0 0 10px rgba(229, 72, 108, .5);
+        pointer-events: none; animation: floatUp 1s ease forwards; z-index: 3;
+      }
+      .dmg-float.heal { color: var(--ok); }
+      @keyframes floatUp { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+
+      /* ---------- preview ---------- */
+      .preview {
+        flex: 0 0 auto;
+        /* fixed at the 2-line height: this text changes with every chain and
+           card play, and the board must never resize because of it */
+        height: 2.25rem;
+        display: flex; align-items: center; justify-content: center; text-align: center;
+        background: rgba(21, 29, 66, .82);
+        border: 1px solid rgba(201, 162, 39, .5);
+        border-radius: .4rem;
+        padding: .16rem .55rem;
+        font-weight: 800; font-size: .74rem; line-height: 1.3;
+      }
+      .preview .dmg { color: #ff8fa5; }
+      .preview .setup { color: var(--ink-dim); }
+      .preview.idle { color: var(--ink-dim); font-weight: 700; font-size: .7rem; }
+
+      /* ---------- board area + alchemy circle ---------- */
+      .board-area {
+        flex: 1 1 auto; min-height: 0;
+        position: relative;
+        display: flex; align-items: center; justify-content: center;
+        container-type: size;
+      }
+      .alchemy-circle {
+        position: fixed; left: 50%; top: 53%; z-index: 0;
+        width: min(155vw, 82dvh); aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23f0c95c' stroke-width='.8'%3E%3Ccircle cx='100' cy='100' r='97'/%3E%3Ccircle cx='100' cy='100' r='90' stroke-dasharray='3 5'/%3E%3Ccircle cx='100' cy='100' r='72'/%3E%3Cpolygon points='100,28 162,136 38,136'/%3E%3Cpolygon points='100,172 38,64 162,64'/%3E%3Ccircle cx='100' cy='100' r='34'/%3E%3Ccircle cx='100' cy='100' r='6'/%3E%3C/g%3E%3C/svg%3E");
+        background-size: contain; background-repeat: no-repeat; background-position: center;
+        opacity: .34; pointer-events: none;
+        animation: circleSpin 140s linear infinite;
+      }
+      @keyframes circleSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+      .board-wrap {
+        position: relative; z-index: 1;
+        width: min(100%, (100dvh - 17.2rem) * 5 / 6);
+        /* fit inside the actual board area (both axes) so the board can never
+           overlap the preview line above or the hand below */
+        width: min(100cqw, (100cqh - .6rem) * 5 / 6);
+        background: rgba(13, 19, 48, .88);
+        border: 1.5px solid var(--gold);
+        outline: 1px solid rgba(240, 201, 92, .3);
+        outline-offset: 2.5px;
+        border-radius: .55rem;
+        padding: .2rem;
+        box-shadow: var(--shadow), inset 0 0 26px rgba(0, 0, 0, .55);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .board {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: .22rem;
+        aspect-ratio: 5 / 6;
+      }
+      .board svg.chain-line {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 5; overflow: visible;
+      }
+      .tile {
+        position: relative;
+        display: flex; align-items: center; justify-content: center;
+        transition: transform .08s ease;
+        z-index: 1;
+      }
+      .tile img.gem {
+        width: 100%; height: 100%; display: block; object-fit: cover;
+        border-radius: 12%;
+        filter: drop-shadow(0 3px 4px rgba(0,0,0,.5));
+        pointer-events: none;
+      }
+      /* number engraved large on the stone face */
+      .tile .num {
+        position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        z-index: 2;
+        font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+        font-weight: 800; line-height: 1;
+        font-size: clamp(1.05rem, 5.4vw, 1.65rem);
+        color: #fff;
+        text-shadow: 0 0 5px rgba(0,0,0,.75), 0 2px 3px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.45), -1px 0 0 rgba(0,0,0,.4), 1px 0 0 rgba(0,0,0,.4);
+        pointer-events: none;
+      }
+      .tile:has(img[src*="gem128"]) .num {
+        color: #232c52;
+        text-shadow: 0 0 5px rgba(255,255,255,.8), 0 1px 2px rgba(255,255,255,.9), 0 0 12px rgba(255,255,255,.5);
+      }
+      .tile.in-chain { transform: scale(1.1); z-index: 6; }
+      .tile.in-chain img.gem {
+        filter: brightness(1.25) drop-shadow(0 0 7px rgba(240,201,92,.95)) drop-shadow(0 0 16px rgba(240,201,92,.55)) drop-shadow(0 3px 4px rgba(0,0,0,.4));
+      }
+      .tile.just-chained { animation: chainPop .22s ease; }
+      @keyframes chainPop { 0% { transform: scale(.8); } 55% { transform: scale(1.24); } 100% { transform: scale(1.1); } }
+      .tile.just-unchained { animation: chainShrink .18s ease; }
+      @keyframes chainShrink { 0% { transform: scale(1.1); } 100% { transform: scale(1); } }
+      .tile.spawned { animation: pop .25s ease; }
+      @keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+      .board-wrap.targeting .tile { cursor: pointer; }
+      .board-wrap.targeting .tile img.gem { animation: targetPulse 1s ease infinite; }
+      @keyframes targetPulse { 0%,100% { filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)) drop-shadow(0 0 0 rgba(240,201,92,0)); } 50% { filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)) drop-shadow(0 0 9px rgba(240,201,92,.95)); } }
+      .sparkle {
+        position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+        background: var(--gold-pale);
+        clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+        pointer-events: none; z-index: 8;
+        animation: sparkleFade .55s ease-out forwards;
+      }
+      @keyframes sparkleFade { 0% { opacity: 1; transform: scale(1) rotate(0deg); } 100% { opacity: 0; transform: scale(.3) rotate(70deg) translateY(-9px); } }
+      .board svg.chain-line polyline.flow { animation: dashFlow .45s linear infinite; }
+      @keyframes dashFlow { to { stroke-dashoffset: -28; } }
+
+      /* ---------- merge-result preview (on the last chained tile) ---------- */
+      .merge-preview {
+        position: absolute; z-index: 7; pointer-events: none;
+        display: none;
+      }
+      .merge-preview.show { display: block; }
+      .merge-preview img {
+        width: 100%; height: 100%; display: block; object-fit: cover;
+        border-radius: 12%;
+        opacity: .62;
+        filter: drop-shadow(0 0 6px rgba(240,201,92,.85)) drop-shadow(0 3px 4px rgba(0,0,0,.4));
+        animation: previewPulse .9s ease-in-out infinite alternate;
+      }
+      @keyframes previewPulse { from { opacity: .48; } to { opacity: .74; } }
+      .merge-preview .pv-badge {
+        position: absolute; top: -.5rem; right: -.5rem;
+        min-width: 1.6rem; height: 1.6rem; padding: 0 .32rem;
+        border-radius: 999px;
+        background: linear-gradient(145deg, #ffd34d, #c8890a);
+        border: 1.5px solid var(--gold-pale);
+        color: #3a2700;
+        font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+        font-weight: 800; font-size: .95rem; line-height: 1;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 2px 7px rgba(0,0,0,.6), 0 0 10px rgba(240,201,92,.55);
+      }
+      .merge-preview.bump { animation: previewBump .38s ease; }
+      @keyframes previewBump {
+        0% { transform: scale(1); }
+        35% { transform: scale(1.22) translateY(-5px); }
+        65% { transform: scale(.96); }
+        100% { transform: scale(1); }
+      }
+
+      /* ---------- hand (fanned gold cards) ---------- */
+      .hand-block { flex: 0 0 auto; position: relative; }
+      .hand-head { display: flex; justify-content: space-between; align-items: center; height: 1.5rem; }
+      .hand-head .t { font-family: "Shippori Mincho B1", serif; font-weight: 800; font-size: .8rem; color: var(--gold-pale); letter-spacing: .05em; }
+      /* always-on pile counts; tapping opens the deck viewer. Fixed height
+         (the head row is pinned above) so the board never resizes. */
+      .hand-head .counts {
+        font-family: inherit; font-size: .66rem; font-weight: 800; color: var(--gold-pale);
+        background: rgba(21, 29, 66, .9); border: 1px solid rgba(201, 162, 39, .6);
+        border-radius: 999px; padding: .14rem .6rem; min-height: 1.4rem; white-space: nowrap;
+      }
+      .hand-head .counts:active { border-color: var(--gold-bright); }
+      .hand { display: flex; gap: .35rem; padding: .3rem .3rem .05rem; }
+      .card {
+        flex: 1 1 0; min-width: 0;
+        background: linear-gradient(165deg, #262f63, #131a3a 75%);
+        border: 1.5px solid var(--gold);
+        border-radius: .5rem;
+        padding: .28rem .2rem .32rem;
+        display: flex; flex-direction: column; align-items: center; gap: .08rem;
+        text-align: center; color: var(--ink);
+        box-shadow: var(--shadow), inset 0 0 0 1px rgba(240, 201, 92, .22);
+        transition: transform .1s ease, border-color .1s ease;
+        transform-origin: 50% 110%;
+        min-height: 0;
+      }
+      .hand .card:nth-child(1) { transform: rotate(-3.2deg); }
+      .hand .card:nth-child(2) { transform: rotate(-1.4deg); }
+      .hand .card:nth-child(3) { transform: rotate(0deg); }
+      .hand .card:nth-child(4) { transform: rotate(1.4deg); }
+      .hand .card:nth-child(5) { transform: rotate(3.2deg); }
+      .card.t-diag { border-color: var(--gold-bright); }
+      .card.t-double { border-color: #7db3e8; }
+      .card.t-shuffle { border-color: #e87d99; }
+      .card.t-bigdouble { border-color: #a5d3ff; }
+      .card:active { transform: translateY(2px); }
+      .card.selected { border-color: var(--gold-bright); background: linear-gradient(165deg, #4a3d14, #2a2108); }
+      .card .icon { width: 2rem; height: 2rem; }
+      .icon-art {
+        display: block; width: 100%; height: 100%;
+        background-image: url("assets/card-icons-dark.webp");
+        background-size: 300% 100%;
+        border-radius: .35rem;
+      }
+      .ia-0 { background-position: 0% 0; }
+      .ia-1 { background-position: 50% 0; }
+      .ia-2 { background-position: 100% 0; }
+      .card .name { font-weight: 800; font-size: .72rem; line-height: 1.15; }
+      .card .desc { font-size: .55rem; line-height: 1.3; color: var(--ink-dim); font-weight: 700; }
+      /* invisible slot-keeper: the hand row always holds 5 slots, so card
+         widths, description wrapping and the row height — and therefore the
+         board size — never change when cards are played or drawn */
+      .card-ph { visibility: hidden; }
+      .hand-empty-note {
+        position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%);
+        z-index: 3; pointer-events: none; white-space: nowrap;
+        font-size: .68rem; font-weight: 700; color: var(--ink-dim);
+      }
+      .hand-empty-note[hidden] { display: none; }
+      .target-note {
+        position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%);
+        z-index: 6; white-space: nowrap;
+        font-size: .72rem; font-weight: 800; color: var(--gold-bright); text-align: center;
+      }
+      .target-note:not(:empty) {
+        background: rgba(10, 14, 34, .94); border: 1px solid var(--gold); border-radius: 999px; padding: .18rem .6rem;
+      }
+      .target-note button {
+        margin-left: .4rem; border: 1px solid var(--gold); background: var(--panel-2);
+        border-radius: 999px; padding: .05rem .6rem; font-weight: 800; color: var(--ink); font-size: .7rem; min-height: 1.4rem;
+      }
+
+      /* ---------- log / footer / rules popover ---------- */
+      .log {
+        flex: 0 0 auto;
+        background: rgba(21, 29, 66, .82); border: 1px solid rgba(201, 162, 39, .4); border-radius: .4rem;
+        padding: .22rem .6rem; font-size: .7rem; line-height: 1.45; color: var(--ink-dim);
+        height: 1.62rem; overflow: hidden; font-weight: 700;
+      }
+      .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .log div:not(:first-child) { display: none; }
+      .log div:first-child { color: var(--ink); }
+      .foot { flex: 0 0 auto; display: flex; gap: .45rem; align-items: stretch; }
+      .toolbar { display: flex; flex: 0 0 6.6rem; }
+      .toolbar button, .overlay button {
+        flex: 1; border-radius: .45rem; border: 1px solid rgba(201, 162, 39, .6);
+        background: rgba(21, 29, 66, .9); color: var(--ink); font-weight: 800; font-size: .78rem;
+        padding: .3rem .4rem; min-height: 1.9rem;
+      }
+      .toolbar button.primary, .overlay button.primary {
+        background: linear-gradient(145deg, #ffd34d, #c8890a); color: #3a2700; border-color: var(--gold-bright);
+      }
+      details.rules {
+        flex: 1 1 auto; position: relative;
+        background: rgba(21, 29, 66, .9); border: 1px solid rgba(201, 162, 39, .6); border-radius: .45rem;
+      }
+      details.rules summary {
+        font-weight: 800; font-size: .78rem; padding: .3rem .6rem; cursor: pointer;
+        min-height: 1.9rem; display: flex; align-items: center; list-style: none;
+      }
+      details.rules summary::-webkit-details-marker { display: none; }
+      details.rules > div {
+        position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 40;
+        max-height: 56dvh; overflow-y: auto;
+        background: linear-gradient(170deg, #202a5c, #121836);
+        border: 1.5px solid var(--gold); border-radius: .55rem;
+        padding: .6rem .75rem .7rem; box-shadow: var(--shadow);
+        font-size: .76rem; line-height: 1.65; color: var(--ink-dim); font-weight: 700;
+      }
+      details.rules b { color: var(--gold-pale); }
+      .overlay {
+        position: fixed; inset: 0; background: rgba(4, 6, 16, .72);
+        display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 70;
+      }
+      .overlay.show { display: flex; }
+      .overlay .box {
+        background: linear-gradient(170deg, #202a5c, #121836);
+        border: 1.5px solid var(--gold); border-radius: .7rem; padding: 1.3rem 1.2rem;
+        max-width: 22rem; width: 100%; text-align: center; box-shadow: var(--shadow);
+        max-height: 94dvh; overflow-y: auto;
+      }
+      .choice-overlay { background: rgba(4, 6, 16, .55); }
+      .choice-overlay .box { padding: 1rem 1rem 1.1rem; }
+      .overlay .result.choice-title { font-size: 1.2rem; }
+      .choices { display: flex; flex-direction: column; gap: .55rem; }
+      .choice {
+        display: flex; align-items: center; gap: .65rem; text-align: left; width: 100%;
+        padding: .6rem .7rem;
+      }
+      .choice .c-ic { width: 1.8rem; height: 1.8rem; flex: 0 0 auto; color: var(--gold-bright); }
+      .choice .c-ic svg { width: 100%; height: 100%; display: block; }
+      .choice .c-tx { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+      .choice .c-main { font-weight: 800; font-size: .95rem; }
+      .choice .c-sub { font-size: .68rem; color: var(--ink-dim); font-weight: 700; }
+      /* 「選ばない」: deliberately quieter than the gold-framed choices —
+         plain outline, dim text, smaller — but still clearly a button */
+      .overlay .skip-choice {
+        flex: none; display: block; margin: .75rem auto 0;
+        background: transparent; border: 1px solid rgba(169, 165, 196, .45);
+        border-radius: 999px; color: var(--ink-dim);
+        font-size: .72rem; font-weight: 700; padding: .28rem 1.1rem; min-height: 1.7rem;
+      }
+      .overlay .skip-choice:active { border-color: var(--ink); color: var(--ink); }
+      /* ---------- deck viewer / removal picker ---------- */
+      .deck-overlay { z-index: 80; }
+      .deck-total { font-size: .72rem; color: var(--ink-dim); font-weight: 700; margin-bottom: .6rem; }
+      .deck-list { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .85rem; text-align: left; }
+      .deck-row {
+        display: flex; align-items: center; gap: .6rem; width: 100%;
+        background: rgba(21, 29, 66, .85); border: 1px solid rgba(201, 162, 39, .45);
+        border-radius: .5rem; padding: .45rem .6rem; color: var(--ink);
+      }
+      button.deck-row { font-family: inherit; text-align: left; }
+      button.deck-row:active { border-color: var(--gold-bright); background: #2a2108; }
+      .deck-row .icon { width: 1.9rem; height: 1.9rem; flex: 0 0 auto; }
+      .deck-row .d-main { display: flex; flex-direction: column; gap: .18rem; min-width: 0; }
+      .deck-row .d-name { font-weight: 800; font-size: .85rem; line-height: 1.2; }
+      .deck-locs { display: flex; gap: .3rem; flex-wrap: wrap; }
+      .deck-loc {
+        font-size: .62rem; font-weight: 800; color: var(--ink-dim);
+        background: rgba(125, 179, 232, .1); border: 1px solid rgba(169, 165, 196, .35);
+        border-radius: 999px; padding: .05rem .45rem; white-space: nowrap;
+      }
+      .deck-loc b { color: var(--ink); }
+      .deck-loc.zero { opacity: .45; }
+      .deck-row .d-total {
+        margin-left: auto; flex: 0 0 auto;
+        font-family: "Shippori Mincho B1", serif; font-weight: 800; font-size: 1.05rem; color: var(--gold-bright);
+      }
+      .deck-row .d-loc1 {
+        margin-left: auto; flex: 0 0 auto;
+        font-size: .66rem; font-weight: 800; color: #cfe2ff;
+        background: rgba(125, 179, 232, .13); border: 1px solid rgba(125, 179, 232, .55);
+        border-radius: 999px; padding: .1rem .55rem; white-space: nowrap;
+      }
+      .deck-empty { font-size: .8rem; color: var(--ink-dim); font-weight: 700; text-align: center; padding: .6rem 0; }
+      .overlay .result { font-family: "Shippori Mincho B1", serif; font-size: 1.5rem; font-weight: 800; color: var(--gold-pale); margin-bottom: .4rem; }
+      .overlay .stats { font-size: .88rem; color: var(--ink-dim); font-weight: 700; line-height: 1.8; margin-bottom: 1rem; }
+      @media (prefers-reduced-motion: reduce) {
+        .enemy-art.hit, .enemy-art.lunge, .tile.spawned, .dmg-float, .board-wrap.targeting .tile img.gem,
+        .tile.just-chained, .tile.just-unchained, .sparkle, #enemyGhostFill.show,
+        .board svg.chain-line polyline.flow, .alchemy-circle,
+        .merge-preview img, .merge-preview.bump { animation: none; }
+        .hpbar > div, .php-bar > span { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- enemy -->
+      <section class="enemy-panel" id="enemyPanel" aria-label="敵">
+        <div class="enemy-art" id="enemyArt" aria-hidden="true">
+          <img src="assets/golem-dark.webp" alt="" />
+        </div>
+        <div class="enemy-info">
+          <div class="enemy-name"><span id="enemyNameText">宝石喰いのゴーレム</span> <span class="sub" id="enemySubText">工房に巣食う錬成の邪魔者</span><span class="wave-badge" id="waveBadge">第1波</span></div>
+          <div class="hpbar hp-enemy"><div id="enemyHpFill" style="width:100%"></div><div id="enemyGhostFill"></div></div>
+          <div class="hp-text">
+            <span>HP <span id="enemyHpText">140 / 140</span><span class="dmg-preview" id="dmgPreview"></span></span>
+            <span class="intent" id="intentChip">攻撃まで あと <b id="countdownText">3</b> 手 ・ <span id="atkText">6</span> ダメージ</span>
+          </div>
+          <div class="sub-row">
+            <span class="php-mini"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>あなた<span class="php-bar"><span id="playerHpFillMini" style="width:100%"></span></span><span id="playerHpTextMini">70 / 70</span></span>
+            <span class="armor-chip" id="armorChip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.8v5.4c0 4.4-2.9 7.6-7 9.8-4.1-2.2-7-5.4-7-9.8V5.8z"/></svg>装甲 <b id="armorText">0</b></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- chain preview -->
+      <div class="preview idle" id="preview">宝石をなぞってつなげよう（最初の2つは同じ数字、次からは「同じか2倍」）</div>
+
+      <!-- board -->
+      <div class="board-area">
+        <div class="alchemy-circle" aria-hidden="true"></div>
+        <div class="board-wrap" id="boardWrap">
+        <div class="board" id="board">
+          <svg class="chain-line" id="chainSvg" viewBox="0 0 500 600" preserveAspectRatio="none" aria-hidden="true">
+            <polyline id="chainGlow" points="" fill="none" stroke="rgba(240,201,92,.5)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline id="chainCore" points="" fill="none" stroke="#f0c95c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline id="chainFlow" class="flow" points="" fill="none" stroke="#fff6d8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 26"/>
+          </svg>
+          <div class="merge-preview" id="mergePreview" aria-hidden="true">
+            <img id="pvGem" src="assets/gem2.webp" alt="" draggable="false" />
+            <span class="pv-badge" id="pvBadge">2</span>
+          </div>
+        </div>
+      </div>
+
+      </div>
+
+      <!-- hand -->
+      <div class="hand-block">
+      <div class="hand-head">
+        <span class="t">錬金具（手札）</span>
+        <button type="button" class="counts" id="deckCounts" aria-label="デッキ確認を開く">手札 0/5 ・ 山札 0 ・ 捨て札 0</button>
+      </div>
+      <div class="target-note" id="targetNote"></div>
+      <div class="hand-empty-note" id="handEmptyNote" hidden>手札なし（チェーンすると1枚引く）</div>
+      <div class="hand" id="hand"></div>
+      </div>
+
+      <!-- log -->
+      <div class="log" id="log" aria-live="polite"></div>
+
+      <div class="foot">
+      <div class="toolbar">
+        <button type="button" id="restartBtn">はじめから</button>
+      </div>
+
+      <details class="rules">
+        <summary>遊び方（P0プロトタイプ）</summary>
+        <div>
+          <b>つなげる：</b>宝石を指（マウス）でなぞるとチェーンになります。最初の2つは<b>同じ数字</b>、3つ目からは<b>「同じ数字か、直前の2倍」</b>へつなげられます。つないだ宝石は消え、合計を次の2の累乗に切り上げた宝石が最後のマスに残ります。<br />
+          <b>攻撃：</b>3つ以上つなげると敵にダメージ（合体後の数字 × 長さボーナス）。なぞっている間、敵のHPゲージに減る分が縞模様で予告表示されます。<b>2つだけならダメージなしの「整地」</b>で、盤面を育てる手になります。<br />
+          <b>方向：</b>通常は上下左右の4方向のみです。カード<b>「斜め解放」</b>を使うと、その手番のチェーンだけ斜めにもつなげられます。<br />
+          <b>敵と波：</b>敵は3手ごとに攻撃してきます（攻撃力＝6＋波数−1）。倒しても盤面・HP・手札はそのまま、次の敵が現れます。自分のHP（最大70）が0になったら終わりのエンドレス形式です。敵HPは波ごとに増え、10波ごとは大強敵（HP増・金の枠が強調）です。<br />
+          <b>装甲：</b>5波以降、3の倍数の波の敵は装甲を持ち、チェーンのダメージから装甲値が引かれます（HPゲージの予告表示にも反映）。<br />
+          <b>報酬：</b>敵を倒すたびに報酬3択、5波ごとに錬金商人、10波ごとの大強敵のあとは盤面救済3択が出ます。8波から2の宝石、18波から4の宝石は出現しなくなります。<br />
+          <b>カード追加：</b>追加したカードは捨て札に入り、山札が尽きて混ぜ直したあとに引ける。<br />
+          <b>詰み対策：</b>3つ以上のチェーンが作れない盤面になったら、自動で無料シャッフルが起きます。<br />
+          <b>色の階段：</b>2＝サファイア（青）、4＝エメラルド（緑）、8＝アメシスト（紫）、16＝トパーズ（金）、32＝ルビー（赤）、64＝シトリン（橙）、128＝ダイヤ（白）。
+        </div>
+      </details>
+      </div>
+    </main>
+
+    <!-- result overlay -->
+    <div class="overlay" id="overlay">
+      <div class="box">
+        <div class="result" id="resultTitle">ゲームオーバー</div>
+        <div class="stats" id="resultStats"></div>
+        <button type="button" class="primary" id="againBtn">もう一度</button>
+      </div>
+    </div>
+
+    <!-- choice overlay (reward / merchant / rescue) -->
+    <div class="overlay choice-overlay" id="choiceOverlay">
+      <div class="box">
+        <div class="result choice-title" id="choiceTitle">報酬</div>
+        <div class="choices" id="choiceList"></div>
+        <button type="button" class="skip-choice" id="skipChoiceBtn">選ばない</button>
+      </div>
+    </div>
+
+    <!-- deck viewer / removal picker overlay (fixed; board size never changes) -->
+    <div class="overlay deck-overlay" id="deckOverlay">
+      <div class="box">
+        <div class="result choice-title" id="deckOverlayTitle">デッキ確認</div>
+        <div class="deck-total" id="deckTotal"></div>
+        <div class="deck-list" id="deckList"></div>
+        <button type="button" class="primary" id="deckCloseBtn">閉じる</button>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      var COLS = 5, ROWS = 6, N = COLS * ROWS;
+      var HAND_LIMIT = 5;
+
+      var board = [];
+      var chain = [];
+      var dragging = false;
+      var lastCell = -1;
+      var busy = false;
+      var gameOver = false;
+
+      var playerHP = 70, playerMax = 70;
+      var enemyHP = 140, enemyMax = 140;
+      var countdown = 3, enemyAtk = 6;
+      var wave = 1, kills = 0;
+      var enemyArmor = 0, isBoss = false;
+      var recipeBoost = 0;
+      var overlayQueue = [];
+      var turn = 1;
+      var lastAdded = -1, lastRemoved = -1;
+
+      var deck = [], hand = [], discardPile = [];
+      var targeting = -1; // hand index of 倍化 awaiting a tile, -1 = none
+      var diagActive = false; // 斜め解放 in effect for the current chain
+
+      var stats = { chains: 0, maxChain: 0, maxDamage: 0 };
+      var logs = [];
+
+      var el = function (id) { return document.getElementById(id); };
+      var boardEl = el("board"), wrapEl = el("boardWrap");
+
+      /* ---------- audio (tiny pops, optional) ---------- */
+      var audioCtx = null;
+      function beep(freq, dur, vol) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(vol, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + dur);
+        } catch (e) { /* audio is decorative */ }
+      }
+
+      /* ---------- helpers ---------- */
+      function colOf(i) { return i % COLS; }
+      function rowOf(i) { return Math.floor(i / COLS); }
+      function spawn() {
+        var table;
+        if (wave >= 18) table = [[8, 55], [16, 30], [32, 12], [64, 3]];
+        else if (wave >= 8) table = [[4, 55], [8, 30], [16, 12], [32, 3]];
+        else table = [[2, 55], [4, 30], [8, 12], [16, 3]];
+        if (recipeBoost > 0) {
+          var shift = Math.min(recipeBoost * 10, table[0][1] - 15);
+          table[0][1] -= shift;
+          table[1][1] += Math.round(shift * 0.6);
+          table[2][1] += shift - Math.round(shift * 0.6);
+        }
+        var total = 0, i;
+        for (i = 0; i < table.length; i++) total += table[i][1];
+        var r = Math.random() * total;
+        for (i = 0; i < table.length; i++) {
+          r -= table[i][1];
+          if (r < 0) return table[i][0];
+        }
+        return table[table.length - 1][0];
+      }
+      function enemyHpFor(w) {
+        var hp = 140;
+        for (var i = 2; i <= w; i++) hp *= (i <= 12 ? 1.22 : 1.15);
+        hp = Math.round(hp);
+        if (w % 10 === 0) hp = Math.round(hp * 1.3);
+        return hp;
+      }
+      function armorFor(w) {
+        if (w < 5 || w % 3 !== 0) return 0;
+        return (w % 10 === 0 ? 3 : 4) + Math.floor(w / 3);
+      }
+      function nextPow2(s) { var p = 2; while (p < s) p *= 2; return p; }
+      function valueClass(v) { return v >= 128 ? "v128" : "v" + v; }
+      function neighbors(i, diag) {
+        var c = colOf(i), r = rowOf(i), out = [];
+        if (c > 0) out.push(i - 1);
+        if (c < COLS - 1) out.push(i + 1);
+        if (r > 0) out.push(i - COLS);
+        if (r < ROWS - 1) out.push(i + COLS);
+        if (diag) {
+          if (c > 0 && r > 0) out.push(i - COLS - 1);
+          if (c < COLS - 1 && r > 0) out.push(i - COLS + 1);
+          if (c > 0 && r < ROWS - 1) out.push(i + COLS - 1);
+          if (c < COLS - 1 && r < ROWS - 1) out.push(i + COLS + 1);
+        }
+        return out;
+      }
+      function adjacent(a, b) {
+        var dx = Math.abs(colOf(a) - colOf(b)), dy = Math.abs(rowOf(a) - rowOf(b));
+        if (dx + dy === 1) return true;
+        return diagActive && dx === 1 && dy === 1;
+      }
+      function canFollow(path, cand) {
+        var prev = board[path[path.length - 1]];
+        if (path.length === 1) return board[cand] === board[path[0]];
+        return board[cand] === prev || board[cand] === prev * 2;
+      }
+      function existsChain3() {
+        for (var s = 0; s < N; s++) {
+          if (dfs([s])) return true;
+        }
+        return false;
+        function dfs(path) {
+          if (path.length >= 3) return true;
+          var ns = neighbors(path[path.length - 1], diagActive);
+          for (var k = 0; k < ns.length; k++) {
+            var nb = ns[k];
+            if (path.indexOf(nb) !== -1) continue;
+            if (canFollow(path, nb)) {
+              path.push(nb);
+              if (dfs(path)) return true;
+              path.pop();
+            }
+          }
+          return false;
+        }
+      }
+      function shuffleValues() {
+        for (var i = board.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = board[i]; board[i] = board[j]; board[j] = t;
+        }
+      }
+      function shuffleUntilPlayable() {
+        var tries = 0;
+        while (!existsChain3() && tries < 80) { shuffleValues(); tries++; }
+        if (!existsChain3()) {
+          for (var i = 0; i < N; i++) board[i] = spawn();
+          tries = 0;
+          while (!existsChain3() && tries < 80) { shuffleValues(); tries++; }
+        }
+      }
+      // 並べ直しカード／盤面救済シャッフル専用。詰み救済の shuffleUntilPlayable と違い、
+      // チェーン可能な盤面でも無条件に最低1回は入れ替え、見た目が変わるまで繰り返す。
+      // 宝石の値は並べ替えるだけ（多重集合は保存）で、3つ以上のチェーンが
+      // 作れる盤面になることを保証する。
+      function forceShuffle() {
+        var before = board.slice();
+        var same = true, guard = 0;
+        while (same && guard < 60) {
+          shuffleValues();
+          guard++;
+          same = true;
+          for (var i = 0; i < N; i++) if (board[i] !== before[i]) { same = false; break; }
+        }
+        var tries = 0;
+        while (!existsChain3() && tries < 200) { shuffleValues(); tries++; }
+        if (!existsChain3()) placeGuaranteedChain();
+        if (!existsChain3()) {
+          // 今の顔ぶれのままではチェーンが作れない場合のみ、最終手段として作り直す
+          for (var j = 0; j < N; j++) board[j] = spawn();
+          tries = 0;
+          while (!existsChain3() && tries < 80) { shuffleValues(); tries++; }
+        }
+      }
+      // 値を変えずに並べ替えるだけでは確率的に届かない場合の決定的な手当て：
+      // 「同じ値×2＋（同じ値か2倍）×1」を先頭の横3マスに寄せてチェーンを保証する。
+      function placeGuaranteedChain() {
+        var counts = {}, i, v;
+        for (i = 0; i < N; i++) { v = board[i]; counts[v] = (counts[v] || 0) + 1; }
+        for (var key in counts) {
+          v = Number(key);
+          if (counts[v] < 2) continue;
+          var third = 0;
+          if (counts[v] >= 3) third = v;
+          else if (counts[v * 2]) third = v * 2;
+          if (!third) continue;
+          var src = [];
+          for (i = 0; i < N && src.length < 2; i++) if (board[i] === v) src.push(i);
+          for (i = 0; i < N; i++) if (board[i] === third && src.indexOf(i) === -1) { src.push(i); break; }
+          if (src.length < 3) continue;
+          var targets = [0, 1, 2];
+          for (var m = 0; m < 3; m++) {
+            if (src[m] === targets[m]) continue;
+            var tmp = board[targets[m]];
+            board[targets[m]] = board[src[m]];
+            board[src[m]] = tmp;
+            for (var u = m + 1; u < 3; u++) if (src[u] === targets[m]) src[u] = src[m];
+          }
+          return;
+        }
+      }
+      function log(msg) {
+        logs.unshift(msg);
+        if (logs.length > 4) logs.pop();
+        el("log").innerHTML = logs.map(function (m) { return "<div>" + m + "</div>"; }).join("");
+      }
+
+      /* ---------- deck / cards ---------- */
+      var CARD_DEFS = {
+        diag:    { name: "斜め解放",   desc: "この手番のチェーンだけ、斜めにもつなげられる",
+                   icon: '<span class="icon-art ia-0"></span>' },
+        double:  { name: "小さな倍化", desc: "宝石を1つ選んで、数字を2倍にする",
+                   icon: '<span class="icon-art ia-1"></span>' },
+        bigdouble: { name: "大きな倍化", desc: "宝石を1つ選んで、数字を4倍にする",
+                   icon: '<span class="icon-art ia-1"></span>' },
+        shuffle: { name: "並べ直し",   desc: "盤面の宝石をすべて並べ直す",
+                   icon: '<span class="icon-art ia-2"></span>' }
+      };
+      function buildDeck() {
+        deck = ["diag", "diag", "diag", "diag", "double", "double", "double", "shuffle", "shuffle", "shuffle"];
+        for (var i = deck.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+        }
+        hand = []; discardPile = [];
+      }
+      function drawCards(n) {
+        for (var k = 0; k < n; k++) {
+          if (hand.length >= HAND_LIMIT) return;
+          if (deck.length === 0) {
+            if (discardPile.length === 0) return;
+            deck = discardPile; discardPile = [];
+            for (var i = deck.length - 1; i > 0; i--) {
+              var j = Math.floor(Math.random() * (i + 1));
+              var t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+            }
+            log("捨て札を山札に戻してシャッフルした。");
+          }
+          hand.push(deck.pop());
+        }
+      }
+      function useCard(handIdx) {
+        var type = hand[handIdx];
+        hand.splice(handIdx, 1);
+        discardPile.push(type);
+        return type;
+      }
+
+      /* ---------- rendering ---------- */
+      function renderBoard(spawnedIdx, popIdx, shrinkIdx) {
+        var old = boardEl.querySelectorAll(".tile");
+        for (var i = 0; i < old.length; i++) old[i].remove();
+        for (var k = 0; k < N; k++) {
+          var d = document.createElement("div");
+          d.className = "tile" + (chain.indexOf(k) !== -1 ? " in-chain" : "") + (k === spawnedIdx ? " spawned" : "") + (k === popIdx ? " just-chained" : "") + (k === shrinkIdx ? " just-unchained" : "");
+          d.innerHTML = "<img class='gem' src='assets/gem" + Math.min(board[k], 128) + ".webp' alt='' draggable='false' /><span class='num'>" + board[k] + "</span>";
+          d.setAttribute("data-idx", k);
+          boardEl.appendChild(d);
+        }
+        drawChainLine();
+      }
+      function drawChainLine() {
+        var pts = chain.map(function (i) {
+          return ((colOf(i) + 0.5) * 100) + "," + ((rowOf(i) + 0.5) * 100);
+        }).join(" ");
+        el("chainGlow").setAttribute("points", pts);
+        el("chainCore").setAttribute("points", pts);
+        el("chainFlow").setAttribute("points", pts);
+      }
+      function chainInfo() {
+        var sum = 0;
+        for (var i = 0; i < chain.length; i++) sum += board[chain[i]];
+        var merged = chain.length >= 2 ? nextPow2(sum) : 0;
+        var raw = 0;
+        if (chain.length >= 3) raw = Math.round(merged * (1 + 0.25 * (chain.length - 3)));
+        var dmg = Math.max(0, raw - enemyArmor);
+        return { sum: sum, merged: merged, raw: raw, dmg: dmg };
+      }
+      function renderGhost() {
+        var g = el("enemyGhostFill"), dp = el("dmgPreview");
+        var info = (!gameOver && chain.length >= 3) ? chainInfo() : null;
+        if (!info || info.dmg <= 0 || enemyHP <= 0) {
+          g.className = "";
+          g.style.width = "0%";
+          dp.textContent = "";
+          dp.className = "dmg-preview";
+          el("enemyHpFill").style.width = Math.max(0, enemyHP / enemyMax * 100) + "%";
+          return;
+        }
+        var lethal = info.dmg >= enemyHP;
+        var remain = Math.max(enemyHP - info.dmg, 0);
+        var dmgW = Math.min(info.dmg, enemyHP);
+        el("enemyHpFill").style.width = (remain / enemyMax * 100) + "%";
+        g.style.left = (remain / enemyMax * 100) + "%";
+        g.style.width = (dmgW / enemyMax * 100) + "%";
+        g.className = "show" + (lethal ? " lethal" : "");
+        dp.textContent = " −" + info.dmg + (lethal ? " 倒せる！" : "");
+        dp.className = "dmg-preview" + (lethal ? " lethal" : "");
+      }
+      var prevPreviewMerged = 0;
+      function updateMergePreview() {
+        var ov = el("mergePreview");
+        if (!dragging || chain.length < 2) {
+          ov.className = "merge-preview";
+          prevPreviewMerged = 0;
+          return;
+        }
+        var info = chainInfo(); // same nextPow2() the resolve step uses
+        var lastIdx = chain[chain.length - 1];
+        var tiles = boardEl.querySelectorAll(".tile");
+        var t = tiles[lastIdx];
+        if (!t) { ov.className = "merge-preview"; prevPreviewMerged = 0; return; }
+        ov.style.left = t.offsetLeft + "px";
+        ov.style.top = t.offsetTop + "px";
+        ov.style.width = t.offsetWidth + "px";
+        ov.style.height = t.offsetHeight + "px";
+        el("pvGem").src = "assets/gem" + Math.min(info.merged, 128) + ".webp";
+        el("pvBadge").textContent = info.merged;
+        var bumped = prevPreviewMerged > 0 && info.merged > prevPreviewMerged;
+        ov.className = "merge-preview show";
+        if (bumped && !reduceMotion) {
+          ov.classList.remove("bump");
+          void ov.offsetWidth; // restart the animation
+          ov.classList.add("bump");
+          beep(660, 0.07, 0.04);
+        }
+        prevPreviewMerged = info.merged;
+      }
+      function renderPreview() {
+        renderGhost();
+        updateMergePreview();
+        var p = el("preview");
+        if (chain.length === 0) {
+          p.className = "preview idle";
+          p.textContent = diagActive
+            ? "斜め解放中！ この手番のチェーンは斜めにもつなげられます"
+            : "宝石をなぞってつなげよう（最初の2つは同じ数字、次からは「同じか2倍」）";
+          return;
+        }
+        var info = chainInfo();
+        p.className = "preview";
+        if (chain.length === 1) {
+          p.innerHTML = "1つ選択中… 同じ数字 <b>" + board[chain[0]] + "</b> へつなげよう";
+        } else if (chain.length === 2) {
+          p.innerHTML = chain.length + "つ連結 ・ 合計" + info.sum + " → <b>" + info.merged + "</b> に錬成 <span class='setup'>（整地：ダメージなし）</span>";
+        } else {
+          p.innerHTML = chain.length + "つ連結 ・ 合計" + info.sum + " → <b>" + info.merged + "</b> に錬成 ・ <span class='dmg'>ダメージ " + info.dmg + "</span>" + (enemyArmor > 0 ? " <span class='setup'>（装甲−" + enemyArmor + "）</span>" : "");
+        }
+      }
+      function renderStatus() {
+        el("enemyHpFill").style.width = Math.max(0, enemyHP / enemyMax * 100) + "%";
+        el("enemyHpText").textContent = Math.max(0, enemyHP) + " / " + enemyMax;
+        el("countdownText").textContent = countdown;
+        el("atkText").textContent = enemyAtk;
+        el("waveBadge").textContent = "第" + wave + "波";
+        var ac = el("armorChip");
+        if (enemyArmor > 0) { ac.hidden = false; el("armorText").textContent = enemyArmor; }
+        else { ac.hidden = true; }
+        el("playerHpFillMini").style.width = Math.max(0, playerHP / playerMax * 100) + "%";
+        el("playerHpTextMini").textContent = Math.max(0, playerHP) + " / " + playerMax;
+      }
+      function renderHand() {
+        // always-on pile counts (hand / draw pile / discard), refreshed on
+        // every draw, play, add and removal via renderAll -> renderHand
+        el("deckCounts").textContent = "手札 " + hand.length + "/" + HAND_LIMIT + " ・ 山札 " + deck.length + " ・ 捨て札 " + discardPile.length;
+        var h = el("hand");
+        h.innerHTML = "";
+        el("handEmptyNote").hidden = hand.length !== 0;
+        hand.forEach(function (type, idx) {
+          var def = CARD_DEFS[type];
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "card t-" + type + (targeting === idx ? " selected" : "");
+          b.innerHTML = "<span class='icon'>" + def.icon + "</span><span class='name'>" + def.name + "</span><span class='desc'>" + def.desc + "</span>";
+          b.addEventListener("click", function () { onCardClick(idx); });
+          h.appendChild(b);
+        });
+        // pad the row with invisible slot-keepers (a clone of the tallest
+        // card layout: 斜め解放) so the hand row's height — and the board's
+        // size — stays exactly the same at every hand count
+        for (var s = hand.length; s < HAND_LIMIT; s++) {
+          var ph = document.createElement("div");
+          ph.className = "card card-ph";
+          ph.setAttribute("aria-hidden", "true");
+          ph.innerHTML = "<span class='icon'>" + CARD_DEFS.diag.icon + "</span><span class='name'>" + CARD_DEFS.diag.name + "</span><span class='desc'>" + CARD_DEFS.diag.desc + "</span>";
+          h.appendChild(ph);
+        }
+        el("targetNote").innerHTML = targeting >= 0
+          ? "倍化する宝石をタップしてください <button type='button' id='cancelTarget'>やめる</button>"
+          : "";
+        var cb = el("cancelTarget");
+        if (cb) cb.addEventListener("click", function () { targeting = -1; wrapEl.classList.remove("targeting"); renderHand(); });
+      }
+      function renderAll(spawnedIdx) { renderBoard(spawnedIdx); renderStatus(); renderHand(); renderPreview(); }
+
+      /* ---------- cards ---------- */
+      function onCardClick(idx) {
+        if (busy || gameOver) return;
+        var type = hand[idx];
+        if (type === "diag") {
+          if (diagActive) { log("斜めはすでに解放されている。この手番のチェーンで使おう。"); return; }
+          if (targeting >= 0) { targeting = -1; wrapEl.classList.remove("targeting"); }
+          useCard(idx);
+          diagActive = true;
+          log("「斜め解放」：この手番のチェーンは斜めにもつなげられる！");
+          beep(880, 0.12, 0.05);
+          renderAll(-1);
+          return;
+        }
+        if (type === "double" || type === "bigdouble") {
+          if (targeting === idx) { targeting = -1; wrapEl.classList.remove("targeting"); renderHand(); return; }
+          targeting = idx;
+          wrapEl.classList.add("targeting");
+          renderHand();
+          return;
+        }
+        if (targeting >= 0) { targeting = -1; wrapEl.classList.remove("targeting"); }
+        useCard(idx);
+        if (type === "shuffle") {
+          forceShuffle();
+          log("「並べ直し」：盤面の宝石を並べ直した。");
+          beep(520, 0.12, 0.05);
+        }
+        renderAll(-1);
+      }
+      function applyDouble(cellIdx) {
+        var idx = targeting;
+        var type = hand[idx];
+        var mult = type === "bigdouble" ? 4 : 2;
+        targeting = -1;
+        wrapEl.classList.remove("targeting");
+        if (board[cellIdx] >= 128) {
+          log("その宝石はこれ以上大きくならない。カードは使わなかった。");
+          renderHand();
+          return;
+        }
+        useCard(idx);
+        board[cellIdx] *= mult;
+        log("「" + CARD_DEFS[type].name + "」：" + (board[cellIdx] / mult) + " → " + board[cellIdx] + " に育てた。");
+        beep(760, 0.12, 0.05);
+        if (!existsChain3()) {
+          shuffleUntilPlayable();
+          log("つながる道がなくなったため、自動で無料シャッフルした。");
+        }
+        renderAll(cellIdx);
+      }
+
+      /* ---------- chain input ---------- */
+      // なぞり中の誤認対策：新しいマスは、タッチ位置がそのマスの内側
+      // （各辺から HIT_INSET の範囲を除いた中央寄りの領域）に入ったときだけ
+      // 候補になる。端や角をかすめただけでは登録されないので、縦横にまっすぐ
+      // なぞる途中で角の斜めマスを誤って拾いにくくなる。
+      var HIT_INSET = 0.22;
+      function cellFromEvent(e, innerOnly) {
+        var rect = boardEl.getBoundingClientRect();
+        var x = e.clientX - rect.left, y = e.clientY - rect.top;
+        if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return -1;
+        var cw = rect.width / COLS, ch = rect.height / ROWS;
+        var c = Math.floor(x / cw);
+        var r = Math.floor(y / ch);
+        if (innerOnly) {
+          var fx = (x - c * cw) / cw, fy = (y - r * ch) / ch;
+          if (fx < HIT_INSET || fx > 1 - HIT_INSET || fy < HIT_INSET || fy > 1 - HIT_INSET) return -1;
+        }
+        return r * COLS + c;
+      }
+      function tryExtend(idx) {
+        if (idx < 0) return;
+        if (chain.length === 0) { chain.push(idx); lastAdded = idx; return; }
+        var last = chain[chain.length - 1];
+        if (idx === last) return;
+        if (chain.length >= 2 && idx === chain[chain.length - 2]) { lastRemoved = chain.pop(); return; }
+        if (chain.indexOf(idx) !== -1) return;
+        if (!adjacent(last, idx)) return;
+        if (canFollow(chain, idx)) { chain.push(idx); lastAdded = idx; beep(440 + chain.length * 40, 0.05, 0.03); }
+      }
+      function walkTo(idx) {
+        if (idx < 0) return;
+        lastAdded = -1; lastRemoved = -1;
+        if (lastCell < 0) { tryExtend(idx); lastCell = idx; return; }
+        var steps = Math.max(Math.abs(colOf(idx) - colOf(lastCell)), Math.abs(rowOf(idx) - rowOf(lastCell)));
+        for (var s = 1; s <= steps; s++) {
+          var c = Math.round(colOf(lastCell) + (colOf(idx) - colOf(lastCell)) * s / steps);
+          var r = Math.round(rowOf(lastCell) + (rowOf(idx) - rowOf(lastCell)) * s / steps);
+          tryExtend(r * COLS + c);
+        }
+        lastCell = idx;
+      }
+      var lastSparkX = -99, lastSparkY = -99, lastSparkT = 0;
+      var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      function spawnSparkle(e) {
+        if (reduceMotion) return;
+        var rect = wrapEl.getBoundingClientRect();
+        var x = e.clientX - rect.left, y = e.clientY - rect.top;
+        var now = Date.now();
+        if (now - lastSparkT < 35) return;
+        if (Math.abs(x - lastSparkX) + Math.abs(y - lastSparkY) < 12) return;
+        lastSparkT = now; lastSparkX = x; lastSparkY = y;
+        var s = document.createElement("span");
+        s.className = "sparkle";
+        s.style.left = x + "px";
+        s.style.top = y + "px";
+        wrapEl.appendChild(s);
+        setTimeout(function () { s.remove(); }, 600);
+      }
+      wrapEl.addEventListener("pointerdown", function (e) {
+        if (busy || gameOver) return;
+        var idx = cellFromEvent(e);
+        if (idx < 0) return;
+        e.preventDefault();
+        if (targeting >= 0) { applyDouble(idx); return; }
+        dragging = true;
+        lastCell = -1;
+        chain = [];
+        try { wrapEl.setPointerCapture(e.pointerId); } catch (err) {}
+        walkTo(idx);
+        spawnSparkle(e);
+        renderBoard(-1, lastAdded, lastRemoved); renderPreview();
+      });
+      wrapEl.addEventListener("pointermove", function (e) {
+        if (!dragging) return;
+        e.preventDefault();
+        // なぞり中はマスの内側に入ったときだけ新しいマスを拾う（誤認対策）。
+        // 内側判定に外れた位置では lastCell を据え置き、次に内側へ入った
+        // マスへ walkTo が補間する。
+        walkTo(cellFromEvent(e, true));
+        spawnSparkle(e);
+        renderBoard(-1, lastAdded, lastRemoved); renderPreview();
+      });
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        var done = chain.slice();
+        chain = [];
+        if (done.length < 2) { renderBoard(-1); renderPreview(); return; }
+        resolveChain(done);
+      }
+      wrapEl.addEventListener("pointerup", endDrag);
+      wrapEl.addEventListener("pointercancel", endDrag);
+      wrapEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      /* ---------- turn resolution ---------- */
+      function collapse() {
+        for (var c = 0; c < COLS; c++) {
+          var stack = [];
+          for (var r = ROWS - 1; r >= 0; r--) {
+            var v = board[r * COLS + c];
+            if (v != null) stack.push(v);
+          }
+          for (var rr = ROWS - 1, i = 0; rr >= 0; rr--, i++) {
+            board[rr * COLS + c] = i < stack.length ? stack[i] : spawn();
+          }
+        }
+      }
+      function floatText(text, cls) {
+        var s = document.createElement("span");
+        s.className = "dmg-float" + (cls ? " " + cls : "");
+        s.textContent = text;
+        el("enemyPanel").appendChild(s);
+        setTimeout(function () { s.remove(); }, 1050);
+      }
+      function resolveChain(done) {
+        busy = true;
+        var sum = 0;
+        done.forEach(function (i) { sum += board[i]; });
+        var merged = nextPow2(sum);
+        var lastIdx = done[done.length - 1];
+        var rawDmg = 0;
+        if (done.length >= 3) rawDmg = Math.round(merged * (1 + 0.25 * (done.length - 3)));
+        var dmg = Math.max(0, rawDmg - enemyArmor);
+
+        done.forEach(function (i) { if (i !== lastIdx) board[i] = null; });
+        board[lastIdx] = merged;
+        collapse();
+
+        stats.chains++;
+        if (done.length > stats.maxChain) stats.maxChain = done.length;
+        if (dmg > stats.maxDamage) stats.maxDamage = dmg;
+        diagActive = false; // 斜め解放はこの手番のチェーンで消費される
+
+        if (dmg > 0) {
+          enemyHP -= dmg;
+          floatText("-" + dmg);
+          el("enemyArt").classList.add("hit");
+          setTimeout(function () { el("enemyArt").classList.remove("hit"); }, 320);
+          beep(180, 0.18, 0.08);
+          log(done.length + "つ連結！ 合計" + sum + " → " + merged + " に錬成、" + dmg + " ダメージ。" + (enemyArmor > 0 ? "（装甲で" + enemyArmor + "軽減）" : ""));
+        } else if (rawDmg > 0) {
+          log(done.length + "つ連結！ でも装甲にすべて防がれた。");
+          beep(200, 0.12, 0.05);
+        } else {
+          log("2つ連結（整地）：合計" + sum + " → " + merged + " に錬成。盤面が育った。");
+          beep(340, 0.12, 0.05);
+        }
+        renderAll(lastIdx);
+
+        if (enemyHP <= 0) {
+          kills++;
+          drawCards(1);
+          renderAll(lastIdx);
+          log("敵を倒した！（" + kills + "体目）");
+          setTimeout(afterKill, 550);
+          return;
+        }
+
+        countdown--;
+        if (countdown <= 0) {
+          countdown = 3;
+          playerHP -= enemyAtk;
+          el("enemyArt").classList.add("lunge");
+          setTimeout(function () { el("enemyArt").classList.remove("lunge"); }, 480);
+          beep(120, 0.25, 0.09);
+          log((isBoss ? "大ゴーレム" : "ゴーレム") + "の攻撃！ " + enemyAtk + " ダメージを受けた。");
+          renderStatus();
+          if (playerHP <= 0) { endGame(); busy = false; return; }
+        }
+        turn++;
+        drawCards(1);
+        if (!existsChain3()) {
+          shuffleUntilPlayable();
+          log("3つ以上のチェーンが作れない盤面になったため、自動で無料シャッフルした。");
+        }
+        renderAll(-1);
+        busy = false;
+      }
+      function endGame() {
+        gameOver = true;
+        el("resultTitle").textContent = "ゲームオーバー";
+        el("resultStats").innerHTML =
+          "到達：第" + wave + "波<br />倒した敵：" + kills + " 体<br />最大チェーン：" + stats.maxChain + " つ連結<br />最大ダメージ：" + stats.maxDamage;
+        el("overlay").classList.add("show");
+        renderStatus();
+      }
+
+      /* ---------- endless wave flow ---------- */
+      var IC = {
+        card: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='4' width='16' height='16' rx='2'/><path d='M12 8v8M8 12h8'/></svg>",
+        up: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 20V5M5 12l7-7 7 7'/></svg>",
+        trash: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6'/></svg>",
+        heart: "<svg viewBox='0 0 24 24' fill='currentColor'><path d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/></svg>",
+        shuffle: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='16 3 21 3 21 8'/><line x1='4' y1='20' x2='21' y2='3'/><polyline points='21 16 21 21 16 21'/><line x1='15' y1='15' x2='21' y2='21'/><line x1='4' y1='4' x2='9' y2='9'/></svg>",
+        gem: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M7 3h10l4 6-9 12L3 9z'/><path d='M3 9h18M7 3l5 6 5-6M12 9v12'/></svg>",
+        flask: "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 3h4M11 3v5.2L5.8 17a2.3 2.3 0 0 0 2 3.5h8.4a2.3 2.3 0 0 0 2-3.5L13 8.2V3'/><path d='M8.2 15h7.6'/></svg>"
+      };
+      function healPlayer(n) {
+        playerHP = Math.min(playerMax, playerHP + n);
+        floatText("+" + n, "heal");
+      }
+      function randomCardType() {
+        var t = ["diag", "double", "shuffle"];
+        return t[Math.floor(Math.random() * t.length)];
+      }
+      /* ---------- deck viewer / removal picker ---------- */
+      var CARD_ORDER = ["diag", "double", "bigdouble", "shuffle"];
+      var LOC_ORDER = [["deck", "山札"], ["hand", "手札"], ["discard", "捨て札"]];
+      function pileFor(loc) { return loc === "deck" ? deck : loc === "hand" ? hand : discardPile; }
+      function countIn(arr, t) { var n = 0; for (var i = 0; i < arr.length; i++) if (arr[i] === t) n++; return n; }
+      function totalCards() { return deck.length + hand.length + discardPile.length; }
+      // every card currently in the run, grouped by type, with a per-location
+      // breakdown. The draw pile's order is never exposed — counts only.
+      function deckSummary() {
+        var out = [];
+        CARD_ORDER.forEach(function (t) {
+          var by = {}, total = 0;
+          LOC_ORDER.forEach(function (L) { by[L[0]] = countIn(pileFor(L[0]), t); total += by[L[0]]; });
+          if (total > 0) out.push({ type: t, total: total, by: by });
+        });
+        return out;
+      }
+      function removeOneCard(type, loc) {
+        var arr = pileFor(loc);
+        var i = arr.indexOf(type);
+        if (i === -1) return false;
+        arr.splice(i, 1);
+        return true;
+      }
+      var deckMode = "view"; // "view" = デッキ確認, "pick" = 削除ピッカー
+      var pickerSource = "", pickerDone = null, pickerCancel = null;
+      function buildDeckList() {
+        var groups = deckSummary();
+        el("deckTotal").textContent = deckMode === "pick"
+          ? "全 " + totalCards() + " 枚 ・ タップで1枚削除"
+          : "全 " + totalCards() + " 枚";
+        var list = el("deckList");
+        list.innerHTML = "";
+        if (groups.length === 0) {
+          list.innerHTML = "<div class='deck-empty'>カードなし</div>";
+          return;
+        }
+        groups.forEach(function (g) {
+          var def = CARD_DEFS[g.type];
+          if (deckMode === "pick") {
+            // one tappable row per type × location that actually holds cards,
+            // so the player chooses both the card and where it is removed from
+            LOC_ORDER.forEach(function (L) {
+              var n = g.by[L[0]];
+              if (n === 0) return;
+              var b = document.createElement("button");
+              b.type = "button";
+              b.className = "deck-row";
+              b.innerHTML = "<span class='icon'>" + def.icon + "</span><span class='d-name'>" + def.name + "</span><span class='d-loc1'>" + L[1] + "</span><span class='d-total'>×" + n + "</span>";
+              b.addEventListener("click", function () { pickRemove(g.type, L[0]); });
+              list.appendChild(b);
+            });
+          } else {
+            var chips = LOC_ORDER.map(function (L) {
+              var n = g.by[L[0]];
+              return "<span class='deck-loc" + (n === 0 ? " zero" : "") + "'>" + L[1] + " <b>" + n + "</b></span>";
+            }).join("");
+            var row = document.createElement("div");
+            row.className = "deck-row";
+            row.innerHTML = "<span class='icon'>" + def.icon + "</span><span class='d-main'><span class='d-name'>" + def.name + "</span><span class='deck-locs'>" + chips + "</span></span><span class='d-total'>×" + g.total + "</span>";
+            list.appendChild(row);
+          }
+        });
+      }
+      function openDeckView() {
+        deckMode = "view";
+        pickerDone = null; pickerCancel = null;
+        el("deckOverlayTitle").textContent = "デッキ確認";
+        el("deckCloseBtn").textContent = "閉じる";
+        buildDeckList();
+        el("deckOverlay").classList.add("show");
+      }
+      function openRemovePicker(source, done, cancel) {
+        deckMode = "pick";
+        pickerSource = source; pickerDone = done; pickerCancel = cancel;
+        el("deckOverlayTitle").textContent = "削除するカード";
+        el("deckCloseBtn").textContent = "やめる";
+        buildDeckList();
+        el("deckOverlay").classList.add("show");
+      }
+      function pickRemove(type, loc) {
+        if (!removeOneCard(type, loc)) return;
+        el("deckOverlay").classList.remove("show");
+        log(pickerSource + "：『" + CARD_DEFS[type].name + "』を削除した。");
+        var f = pickerDone;
+        pickerDone = null; pickerCancel = null;
+        if (f) f();
+      }
+      function onDeckClose() {
+        el("deckOverlay").classList.remove("show");
+        if (deckMode === "pick" && pickerCancel) {
+          var c = pickerCancel;
+          pickerDone = null; pickerCancel = null;
+          c(); // back to the reward / merchant choices, removal cancelled
+        }
+      }
+      function hasDouble() {
+        return deck.indexOf("double") !== -1 || discardPile.indexOf("double") !== -1 || hand.indexOf("double") !== -1;
+      }
+      function upgradeOneDouble() {
+        var pools = [deck, discardPile, hand];
+        for (var p = 0; p < pools.length; p++) {
+          var i = pools[p].indexOf("double");
+          if (i !== -1) { pools[p][i] = "bigdouble"; return true; }
+        }
+        return false;
+      }
+      function setupEnemy() {
+        enemyMax = enemyHpFor(wave);
+        enemyHP = enemyMax;
+        enemyArmor = armorFor(wave);
+        isBoss = wave % 10 === 0;
+        enemyAtk = 6 + (wave - 1);
+        countdown = 3;
+        el("enemyNameText").textContent = isBoss ? "大ゴーレム" : "宝石喰いのゴーレム";
+        el("enemySubText").textContent = isBoss ? "10波ごとの大強敵" : "工房に巣食う錬成の邪魔者";
+        el("enemyPanel").classList.toggle("boss", isBoss);
+      }
+      function showChoices(title, choices) {
+        el("choiceTitle").textContent = title;
+        var list = el("choiceList");
+        list.innerHTML = "";
+        choices.forEach(function (ch) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "choice";
+          b.innerHTML = "<span class='c-ic'>" + ch.icon + "</span><span class='c-tx'><span class='c-main'>" + ch.main + "</span><span class='c-sub'>" + ch.sub + "</span></span>";
+          b.addEventListener("click", function () {
+            el("choiceOverlay").classList.remove("show");
+            if (ch.defer) {
+              // deferred choices (the removal picker) advance the overlay
+              // queue only when they finish, via the callback
+              ch.apply(function () { renderAll(-1); nextOverlay(); });
+              return;
+            }
+            ch.apply();
+            renderAll(-1);
+            nextOverlay();
+          });
+          list.appendChild(b);
+        });
+        el("choiceOverlay").classList.add("show");
+      }
+      function nextOverlay() {
+        if (overlayQueue.length === 0) { startNextWave(); return; }
+        overlayQueue.shift()();
+      }
+      function afterKill() {
+        overlayQueue = [showReward];
+        if (wave % 5 === 0) overlayQueue.push(showMerchant);
+        if (wave % 10 === 0) overlayQueue.push(showRescue);
+        nextOverlay();
+      }
+      function showReward() {
+        var addType = randomCardType();
+        var choices = [{
+          icon: IC.card, main: CARD_DEFS[addType].name + " を追加", sub: "カード追加",
+          apply: function () { discardPile.push(addType); log("報酬：「" + CARD_DEFS[addType].name + "」をデッキに加えた。"); }
+        }];
+        if (hasDouble()) {
+          choices.push({
+            icon: IC.up, main: "小さな倍化 → 大きな倍化", sub: "カード強化（2倍が4倍に）",
+            apply: function () { upgradeOneDouble(); log("報酬：「小さな倍化」を「大きな倍化」に強化した。"); }
+          });
+        } else {
+          choices.push({
+            icon: IC.trash, main: "カードを1枚削除", sub: "カード削除（自分で選ぶ・永久除去）", defer: true,
+            apply: function (finish) {
+              openRemovePicker("報酬", finish, function () { showChoices("報酬", choices); });
+            }
+          });
+        }
+        if (kills % 2 === 1) {
+          choices.push({
+            icon: IC.heart, main: "HP回復 +8", sub: "回復",
+            apply: function () { healPlayer(8); log("報酬：HPが8回復した。"); }
+          });
+        } else {
+          choices.push({
+            icon: IC.flask, main: "レシピ調整", sub: "小さい宝石が出にくくなる（永続）",
+            apply: function () { recipeBoost++; log("報酬：レシピを調整した。小さい宝石が出にくくなった。"); }
+          });
+        }
+        showChoices("報酬", choices);
+      }
+      function showMerchant() {
+        var addType = randomCardType();
+        var choices = [
+          { icon: IC.heart, main: "HP回復 +15", sub: "錬金商人",
+            apply: function () { healPlayer(15); log("商人：HPが15回復した。"); } },
+          { icon: IC.card, main: CARD_DEFS[addType].name + " を追加", sub: "カード追加",
+            apply: function () { discardPile.push(addType); log("商人：「" + CARD_DEFS[addType].name + "」をデッキに加えた。"); } }
+        ];
+        if (totalCards() > 0) {
+          choices.push({ icon: IC.trash, main: "カードを1枚削除", sub: "カード削除（自分で選ぶ・永久除去）", defer: true,
+            apply: function (finish) {
+              openRemovePicker("商人", finish, function () { showChoices("錬金商人", choices); });
+            } });
+        } else {
+          choices.push({ icon: IC.heart, main: "HP回復 +10", sub: "回復",
+            apply: function () { healPlayer(10); log("商人：HPが10回復した。"); } });
+        }
+        showChoices("錬金商人", choices);
+      }
+      function showRescue() {
+        var minV = null, i;
+        for (i = 0; i < N; i++) if (board[i] != null && (minV === null || board[i] < minV)) minV = board[i];
+        var choices = [
+          { icon: IC.gem, main: minV + " の宝石を全部消して補充", sub: "盤面救済",
+            apply: function () {
+              for (var j = 0; j < N; j++) if (board[j] === minV) board[j] = null;
+              collapse();
+              if (!existsChain3()) shuffleUntilPlayable();
+              log("救済：" + minV + " の宝石を一掃して補充した。");
+            } },
+          { icon: IC.heart, main: "HP回復 +35", sub: "回復",
+            apply: function () { healPlayer(35); log("救済：HPが35回復した。"); } },
+          { icon: IC.shuffle, main: "盤面シャッフル＋HP回復 +10", sub: "盤面救済",
+            apply: function () { forceShuffle(); healPlayer(10); log("救済：盤面をシャッフルしてHPが10回復した。"); } }
+        ];
+        showChoices("盤面救済", choices);
+      }
+      function startNextWave() {
+        wave++;
+        setupEnemy();
+        if (!existsChain3()) shuffleUntilPlayable();
+        busy = false;
+        renderAll(-1);
+        log("第" + wave + "波：" + (isBoss ? "大ゴーレム" : "ゴーレム") + "が現れた！" + (enemyArmor > 0 ? "（装甲" + enemyArmor + "）" : ""));
+      }
+
+      /* ---------- init ---------- */
+      function init() {
+        wave = 1; kills = 0; recipeBoost = 0; overlayQueue = [];
+        board = [];
+        for (var i = 0; i < N; i++) board.push(spawn());
+        shuffleUntilPlayable();
+        chain = []; dragging = false; busy = false; gameOver = false;
+        playerHP = playerMax;
+        setupEnemy();
+        turn = 1;
+        targeting = -1; lastAdded = -1; lastRemoved = -1; diagActive = false;
+        stats = { chains: 0, maxChain: 0, maxDamage: 0 };
+        logs = [];
+        buildDeck();
+        drawCards(3);
+        el("overlay").classList.remove("show");
+        el("choiceOverlay").classList.remove("show");
+        el("deckOverlay").classList.remove("show");
+        pickerDone = null; pickerCancel = null;
+        wrapEl.classList.remove("targeting");
+        log("第1波：ゴーレムが現れた。倒しても次の敵が来る。HPが続く限り錬成し続けよう。");
+        renderAll(-1);
+      }
+      el("restartBtn").addEventListener("click", init);
+      el("againBtn").addEventListener("click", init);
+      el("deckCounts").addEventListener("click", openDeckView);
+      el("deckCloseBtn").addEventListener("click", onDeckClose);
+      // 「選ばない」: no effect at all — just close and advance the queue
+      // (next overlay, or the next wave) exactly like a normal pick would
+      el("skipChoiceBtn").addEventListener("click", function () {
+        el("choiceOverlay").classList.remove("show");
+        log("選ばなかった。");
+        renderAll(-1);
+        nextOverlay();
+      });
+      init();
+    </script>
+  </body>
+</html>
